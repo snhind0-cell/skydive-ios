@@ -1,0 +1,30 @@
+workflows:
+  skydive-ipa:
+    name: Skydive unsigned IPA
+    instance_type: mac_mini_m2
+    environment:
+      xcode: 27.2
+    scripts:
+      - name: Build and package Skydive
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          xcodebuild -version
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          command -v rg >/dev/null || brew install ripgrep
+          command -v xcodegen >/dev/null || brew install xcodegen
+          export PATH="$HOME/.cargo/bin:$PATH"
+          if ! command -v rustup >/dev/null; then
+            brew install rustup
+            export PATH="$(brew --prefix rustup)/bin:$PATH"
+          fi
+          cp Config/Local.xcconfig.example Config/Local.xcconfig
+          bash Scripts/build-macos.sh
+          app=.build/DerivedData/Build/Products/Debug-iphoneos/CellUseDemo.app
+          test -f "$app/Info.plist"
+          mkdir -p Payload
+          ditto "$app" Payload/CellUseDemo.app
+          ditto -c -k --keepParent Payload Skydive-unsigned.ipa
+          unzip -tq Skydive-unsigned.ipa
+    artifacts:
+      - Skydive-unsigned.ipa
